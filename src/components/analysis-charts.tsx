@@ -106,7 +106,8 @@ export function SccHeatmap({ rows }: { rows: SccRow[] }) {
   const thresholds = quantileThresholds(rows.map((r) => r.p50), 7)
   const CW = 62, CH = 40, GAP = 26, ML = 44, MT = 34
   const gridW = CW * DR_VALUES.length
-  const totalW = ML + MODELS.length * (gridW + GAP)
+  const models = MODELS.filter((m) => rows.some((r) => r.model === m))
+  const totalW = ML + models.length * (gridW + GAP)
   const H = MT + CH * ECS_VALUES.length + 26
   const ecsDesc = [...ECS_VALUES].sort((a, b) => b - a)
   return (
@@ -114,7 +115,7 @@ export function SccHeatmap({ rows }: { rows: SccRow[] }) {
       {ecsDesc.map((e, ri) => (
         <text key={e} x={ML - 6} y={MT + ri * CH + CH / 2} dy="0.32em" textAnchor="end" fontSize={10} fill="var(--ink-secondary)">{e}℃</text>
       ))}
-      {MODELS.map((m, mi) => {
+      {models.map((m, mi) => {
         const gx = ML + mi * (gridW + GAP)
         return (
           <g key={m}>

@@ -46,7 +46,7 @@ climateeconlab.com(아임웹) 페이지에 iframe으로 삽입해 서비스한�
 
 ```
 구글 시트(비공개) ──┐
-                   ├─ GitHub Actions (15분마다) ─ npm run convert ─ next build ─ Pages 배포
+                   ├─ GitHub Actions (시트 버튼·자동) ─ npm run convert ─ next build ─ Pages 배포
 서비스 계정 키(Secrets)┘
 ```
 

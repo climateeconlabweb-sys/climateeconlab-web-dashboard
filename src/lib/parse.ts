@@ -31,12 +31,14 @@ function asDr(v: unknown): Dr {
   throw new Error(`알 수 없는 DR: ${n}`)
 }
 const STAT_KEYS = ['mean', 'p05', 'p25', 'p50', 'p75', 'p95'] as const
+// 결과가 아직 안 나온 모형은 숫자 칸을 모두 비워 둔다 → 그 행은 건너뛴다. 일부만 빈 행은 오타로 보고 에러
+const isPending = (row: unknown[], cols: Record<string, number>) => STAT_KEYS.every((k) => row[cols[k]] == null || row[cols[k]] === '')
 
 export function normalizeSccRows(sheet: unknown[][]): SccRow[] {
   const { headerIdx, cols } = findHeader(sheet, 'model')
   const out: SccRow[] = []
   for (const row of sheet.slice(headerIdx + 1)) {
-    if (row?.[cols['model']] == null) continue
+    if (row?.[cols['model']] == null || isPending(row, cols)) continue
     const base = { model: asModel(row[cols['model']]), ecs: asEcs(row[cols['ecs']]), dr: asDr(row[cols['dr']]) }
     const stats = Object.fromEntries(STAT_KEYS.map((k) => [k, asNum(row[cols[k]], k)]))
     out.push({ ...base, ...stats } as SccRow)
@@ -48,7 +50,7 @@ export function normalizeDamageRows(sheet: unknown[][]): DamageRow[] {
   const { headerIdx, cols } = findHeader(sheet, 'year')
   const out: DamageRow[] = []
   for (const row of sheet.slice(headerIdx + 1)) {
-    if (row?.[cols['year']] == null) continue
+    if (row?.[cols['year']] == null || isPending(row, cols)) continue
     out.push({
       year: asNum(row[cols['year']], 'year'),
       model: asModel(row[cols['model']]), ecs: asEcs(row[cols['ecs']]), dr: asDr(row[cols['dr']]),
@@ -75,11 +77,14 @@ export function normalizeRegionalRows(sheet: unknown[][]): RegionalRow[] {
 export function validateDataset(d: Dataset): string[] {
   const errors: string[] = []
   const check = (cond: boolean, msg: string) => { if (!cond) errors.push(msg) }
-  for (const [name, rows] of [['Global_SCC', d.globalScc], ['KOR_SCC', d.korScc]] as const)
-    check(rows.length === 36, `${name}: 36조합이 아님 (${rows.length})`)
-  for (const [name, rows] of [['Global_Damage', d.globalDamage], ['KOR_Damage', d.korDamage]] as const) {
-    check(rows.length === 36 * YEARS.length, `${name}: ${36 * YEARS.length}행이 아님 (${rows.length})`)
-    check(new Set(rows.map((r) => r.year)).size === YEARS.length, `${name}: 연도 수 불일치`)
+  // 모형 단위로 "전부 채움(9조합) 또는 전부 비움"만 허용 — 결과가 나온 모형부터 사이트에 나타난다
+  const combos = ECS_VALUES.length * DR_VALUES.length
+  for (const [name, rows, per] of [['Global_SCC', d.globalScc, 1], ['KOR_SCC', d.korScc, 1], ['Global_Damage', d.globalDamage, YEARS.length], ['KOR_Damage', d.korDamage, YEARS.length]] as const) {
+    check(rows.length > 0, `${name}: 값이 채워진 모형이 하나도 없음`)
+    for (const m of MODELS) {
+      const n = rows.filter((r) => r.model === m).length
+      check(n === 0 || n === combos * per, `${name}: ${m} 행 수가 ${combos * per}이 아님 (${n}) — 모형의 칸은 전부 채우거나 전부 비워 주세요`)
+    }
   }
   check(d.regional.length >= 220, `Regional: 지역 수 이상 (${d.regional.length})`)
   return errors

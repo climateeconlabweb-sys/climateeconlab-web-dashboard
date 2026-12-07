@@ -1,5 +1,6 @@
 'use client'
-import { MODELS, ECS_VALUES, DR_VALUES, type Ecs, type Dr, type Model } from '@/lib/types'
+import { AVAILABLE_MODELS as MODELS } from '@/lib/dataset'
+import { ECS_VALUES, DR_VALUES, type Ecs, type Dr, type Model } from '@/lib/types'
 import type { FilterState } from '@/lib/filter'
 
 interface Props {

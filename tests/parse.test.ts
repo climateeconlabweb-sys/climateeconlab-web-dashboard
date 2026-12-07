@@ -26,6 +26,12 @@ describe('normalizeSccRows', () => {
     const bad = [...sccSheet.slice(0, 3), [null, 'XXX', 2.6, 2, 1, 1, 1, 1, 1, 1]]
     expect(() => normalizeSccRows(bad)).toThrow(/XXX/)
   })
+  it('숫자 칸이 모두 빈 행(결과 미완성 모형)은 건너뛰고, 일부만 빈 행은 예외', () => {
+    const pending = [...sccSheet, [null, 'WITCH', 2.6, 2, null, null, null, null, null, null]]
+    expect(normalizeSccRows(pending).map((r) => r.model)).toEqual(['FUND'])
+    const partial = [...sccSheet, [null, 'WITCH', 2.6, 2, 1, null, 1, 1, 1, 1]]
+    expect(() => normalizeSccRows(partial)).toThrow(/p05/)
+  })
 })
 
 describe('normalizeDamageRows', () => {
