@@ -83,7 +83,7 @@ export default function ScenarioPage() {
         const years = data[s.key].map((r) => r.year)
         const svgId = `scenario-${s.key}`
         return (
-          <section className="section chart-wrap" key={s.key}>
+          <section className="section" key={s.key}>
             <div className="section-head">
               <div>
                 <h2>한국 확률론적 미래 전망 시나리오 — {s.label}</h2>

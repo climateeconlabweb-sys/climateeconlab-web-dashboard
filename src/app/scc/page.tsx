@@ -36,7 +36,7 @@ export default function SccPage() {
       </header>
       <FilterBar value={filter} onChange={setFilter} models={models} />
 
-      <section className="section chart-wrap" id="scc">
+      <section className="section" id="scc">
         <div className="section-head">
           <div>
             <h2>탄소의 사회적 비용 ({filter.region === 'KOR' ? '한국' : '전 세계'})</h2>

@@ -99,7 +99,8 @@ html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); fo
 
 /* 차트 크기 상한 — PC에서 한 화면에 들어오도록. iframe 높이가 내용에 맞춰 늘어나므로 vh가 아닌 px로 제한한다 */
 .chart-svg { display: block; width: 100%; height: auto; max-height: 440px; }
-.chart-wrap { max-width: 1180px; }
+/* 넓은 화면에서 내용이 왼쪽에 몰리고 오른쪽이 비지 않도록 페이지 전체를 가운데 정렬 */
+main { max-width: 1320px; margin: 0 auto; }
 
 /* 시작·끝 연도 이중 슬라이더 */
 .year-range { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
@@ -154,7 +155,7 @@ html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); fo
   padding: 8px 10px; font-size: 13px; color: var(--ink); border-radius: 6px; cursor: pointer;
 }
 .download-menu .menu button:hover { background: var(--surface); }
-.section-body { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: start; }
+.section-body { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 24px; align-items: start; }
 .side-panel { display: flex; flex-direction: column; gap: 16px; }
 
 .legend { font-size: 12.5px; color: var(--ink-secondary); display: flex; flex-direction: column; gap: 6px; }

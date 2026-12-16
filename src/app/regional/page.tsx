@@ -58,7 +58,7 @@ export default function RegionalPage() {
         </div>
       </div>
 
-      <section className="section chart-wrap">
+      <section className="section">
         <div className="section-head">
           <div>
             <h2>한국 시도별 기후변화 피해 — {year}년 {s.title}</h2>

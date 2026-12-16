@@ -56,7 +56,7 @@ export default function DamagePage() {
       </header>
       <FilterBar value={filter} onChange={setFilter} models={models} />
 
-      <section className="section chart-wrap" id="damage">
+      <section className="section" id="damage">
         <div className="section-head">
           <div>
             <h2>기후변화 피해비용 ({regionLabel})</h2>
@@ -71,12 +71,12 @@ export default function DamagePage() {
           series={series} range={range} unitLabel={unit} svgId="damage-chart"
           ariaLabel="연도별 기후변화 피해비용" valueTitle={`기후변화 피해비용 (${unit})`}
         />
-        <div style={{ maxWidth: 'calc(100% - 304px)' }} className="range-under-chart">
+        <div style={{ maxWidth: 'calc(100% - 264px)' }} className="range-under-chart">
           <YearRange value={range} onChange={setRange} />
         </div>
       </section>
 
-      <section className="section chart-wrap" id="heatmap">
+      <section className="section" id="heatmap">
         <div className="section-head">
           <div>
             <h2>기후변화 피해비용 히트맵 ({regionLabel})</h2>
