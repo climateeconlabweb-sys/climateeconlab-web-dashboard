@@ -1,10 +1,11 @@
 /* 색상 토큰 — 색감 일괄 교체 대비 전 컴포넌트가 변수만 참조 (PRD §6) */
 :root {
-  /* 모형 4색 (고정 배정, S-4) — Task 14에서 색각 검증 후 확정 */
-  --model-fund: #5b8ff9;
-  --model-page: #e8684a;
-  --model-rice: #3ba272;
-  --model-witch: #d4a017;
+  /* 모형 5색 (고정 배정) — src/lib/colors.ts 참고 */
+  --model-rice: #e34948;
+  --model-fund: #c98500;
+  --model-page: #1baf7a;
+  --model-witch: #2a78d6;
+  --model-ens: #d55181;
 
   /* 지도 순차 램프 7단계 (M-2, ColorBrewer YlOrRd) — 피해 크기를 노랑→빨강으로 */
   --map-1: #ffffb2;
@@ -91,12 +92,50 @@ html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); fo
   .filter-groups-mobile { display: flex; flex-wrap: nowrap; gap: 10px; }
 }
 
-/* 지도 우상단 시도 선택 미니맵 */
-.map-mini { width: 128px; height: auto; }
-.map-mini path:hover { opacity: 0.7; }
-@media (max-width: 640px) {
-  .map-mini { width: 88px; }
+/* 페이지 머리말 */
+.page-head { padding: 24px 24px 4px; }
+.page-head h1 { font-size: 21px; margin: 0 0 4px; }
+.page-head p { font-size: 13.5px; color: var(--ink-secondary); margin: 0; }
+
+/* 차트 크기 상한 — PC에서 한 화면에 들어오도록. iframe 높이가 내용에 맞춰 늘어나므로 vh가 아닌 px로 제한한다 */
+.chart-svg { display: block; width: 100%; height: auto; max-height: 440px; }
+.chart-wrap { max-width: 1180px; }
+
+/* 시작·끝 연도 이중 슬라이더 */
+.year-range { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.year-range .yr-label { font-size: 13px; color: var(--ink-secondary); flex: none; }
+.year-range .yr-value { font-size: 13px; color: var(--ink); flex: none; width: 92px; text-align: right; font-variant-numeric: tabular-nums; }
+.year-range .yr-track { position: relative; flex: 1; height: 24px; }
+.year-range .yr-rail, .year-range .yr-fill { position: absolute; top: 10px; height: 4px; border-radius: 2px; }
+.year-range .yr-rail { left: 0; right: 0; background: var(--border); }
+.year-range .yr-fill { background: var(--accent); }
+.year-range input {
+  position: absolute; left: 0; top: 0; width: 100%; height: 24px; margin: 0;
+  background: none; pointer-events: none; -webkit-appearance: none; appearance: none;
 }
+.year-range input::-webkit-slider-runnable-track { background: none; }
+.year-range input::-webkit-slider-thumb {
+  -webkit-appearance: none; pointer-events: auto; cursor: pointer;
+  width: 18px; height: 18px; border-radius: 50%; background: var(--bg); border: 3px solid var(--accent);
+}
+.year-range input::-moz-range-thumb {
+  pointer-events: auto; cursor: pointer;
+  width: 12px; height: 12px; border-radius: 50%; background: var(--bg); border: 3px solid var(--accent);
+}
+.year-range input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px #bfd3ff; }
+
+/* 지역 다중 선택 드롭다운 */
+.multi-select { position: relative; }
+.multi-select summary { list-style: none; cursor: pointer; }
+.multi-select summary::-webkit-details-marker { display: none; }
+.multi-select .ms-panel {
+  position: absolute; z-index: 30; top: calc(100% + 6px); left: 0;
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(29, 37, 48, 0.14); padding: 8px; width: 220px;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px;
+}
+.multi-select label { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 4px; cursor: pointer; }
+.multi-select label.disabled { opacity: 0.45; cursor: not-allowed; }
 
 .section { padding: 28px 24px; border-bottom: 1px solid var(--border); }
 .section h2 { font-size: 17px; margin: 0 0 4px; }
@@ -171,4 +210,5 @@ article figcaption { font-size: 12.5px; color: var(--ink-muted); margin-top: 6px
 
 @media (max-width: 1024px) {
   .section-body { grid-template-columns: 1fr; }
+  .range-under-chart { max-width: none !important; }
 }

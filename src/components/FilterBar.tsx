@@ -1,11 +1,12 @@
 'use client'
-import { AVAILABLE_MODELS as MODELS } from '@/lib/dataset'
 import { ECS_VALUES, DR_VALUES, type Ecs, type Dr, type Model } from '@/lib/types'
 import type { FilterState } from '@/lib/filter'
 
 interface Props {
   value: FilterState
   onChange: (f: FilterState) => void
+  /** 숫자가 채워진 모형만 넘긴다 — 빈 모형은 선택지에서 숨김 */
+  models: readonly Model[]
 }
 
 function Group<T extends string | number>({ label, options, selected, onSelect, format }: {
@@ -50,7 +51,7 @@ function Select({ label, value, options, onChange }: {
   )
 }
 
-export default function FilterBar({ value, onChange }: Props) {
+export default function FilterBar({ value, onChange, models: MODELS }: Props) {
   return (
     <div className="filter-bar">
       {/* 데스크톱: 버튼 그룹 */}

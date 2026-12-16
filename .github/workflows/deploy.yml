@@ -6,10 +6,9 @@ on:
   push:
     branches: [main]
   schedule:
-    # 5분 간격 (GitHub이 허용하는 최소). 정각·정시 5분 단위는 전 세계 워크플로가 몰려
-    # 지연이 커지므로 3분씩 밀어 배치한다 — 3,8,13,…,58분.
-    # 실제 시작은 GitHub 부하에 따라 수 분 늦어질 수 있고, 혼잡하면 건너뛸 수도 있다.
-    - cron: '3-59/5 * * * *'
+    # 저장본(dataset.json) 갱신용 — 숫자 반영은 사이트가 Apps Script로 시트를 바로 읽어서 한다.
+    # 5분 주기로 걸어도 GitHub이 하루 1~2번만 돌려서(2026-12 확인) 의미가 없었다. 정각을 피해 17분.
+    - cron: '17 */6 * * *'
   workflow_dispatch:          # Actions 탭에서 수동 실행
 
 permissions:

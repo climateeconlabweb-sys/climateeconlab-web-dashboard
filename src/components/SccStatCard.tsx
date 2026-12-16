@@ -1,126 +1,56 @@
 'use client'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { SccRow } from '@/lib/types'
+import { MODELS, type SccRow, type FxInfo } from '@/lib/types'
 import type { FilterState } from '@/lib/filter'
 import { fmtFull } from '@/lib/format'
-
-/** 값이 바뀔 때 이전 값에서 새 값으로 부드럽게 굴러가는 숫자 (450ms ease-out) */
-function useAnimatedNumber(target: number, duration = 450): number {
-  const [display, setDisplay] = useState(target)
-  const displayRef = useRef(target)
-  const fromRef = useRef(target)
-
-  useEffect(() => {
-    const from = fromRef.current
-    if (from === target) return
-    let raf = 0
-    const t0 = performance.now()
-    const tick = (now: number) => {
-      const p = Math.min(1, (now - t0) / duration)
-      const eased = 1 - Math.pow(1 - p, 3)
-      const v = from + (target - from) * eased
-      displayRef.current = v
-      setDisplay(v)
-      if (p < 1) raf = requestAnimationFrame(tick)
-      else fromRef.current = target
-    }
-    raf = requestAnimationFrame(tick)
-    return () => {
-      cancelAnimationFrame(raf)
-      fromRef.current = displayRef.current // 중간에 끊기면 현재 위치에서 이어서
-    }
-  }, [target, duration])
-
-  return display
-}
-
-export interface FxInfo {
-  rate: number
-  asOf: string | null
-  isFallback: boolean
-}
+import { MODEL_COLOR } from '@/lib/colors'
 
 interface Props {
   rows: SccRow[]
   filter: FilterState
   fx: FxInfo
+  /** 원화 표시 단위 (천 원/tCO₂eq) */
   unitLabel: string
+  usdLabel: string
+  /** 원화 단위 값 → 달러 환산 계수 (× perUsd ÷ 환율) */
+  perUsd: number
 }
 
 /**
- * SCC 대표값 카드 — 단일 조건이면 그 조건의 중앙값, 복수 조합이면 조건별 중앙값들의 중앙값.
- * 평균이 아니라 중앙값(p50)을 쓰는 이유: 원자료의 mean 열이 분포(p05~p95) 밖에 놓이는 경우가 있어
- * 대표값으로 신뢰하기 어렵다. 평균값 자체는 차트 툴팁과 '샘플 데이터' 표에 그대로 남겨 둔다.
+ * SCC 대표값 — 모형별로 "선택한 조건들의 평균값(mean)을 다시 평균 낸 값" (연구소 요청 2026-12-08).
+ * 예: RICE · 2.6℃ · 할인율 전체 → RICE/2.6℃/2%, 2.5%, 3% 세 평균값의 평균.
  */
-export default function SccStatCard({ rows, filter, fx, unitLabel }: Props) {
-  const stat = useMemo(() => {
-    if (rows.length === 0) return null
-    if (rows.length === 1) {
-      const r = rows[0]
-      return {
-        value: r.p50,
-        lo: r.p05,
-        hi: r.p95,
-        caption: `${r.model} · 기후민감도 ${r.ecs}℃ · 할인율 ${r.dr}% · 중앙값(p50) 기준`,
-      }
-    }
-    const medians = [...rows.map((r) => r.p50)].sort((a, b) => a - b)
-    const mid = medians.length % 2
-      ? medians[(medians.length - 1) / 2]
-      : (medians[medians.length / 2 - 1] + medians[medians.length / 2]) / 2
-    return {
-      value: mid,
-      lo: Math.min(...rows.map((r) => r.p05)),
-      hi: Math.max(...rows.map((r) => r.p95)),
-      caption: `선택 조건 ${rows.length}개 조합 · 조건별 중앙값(p50)들의 중앙값 기준`,
-    }
-  }, [rows])
-
-  // 필터 변경 시 숫자·마커가 이전 값에서 굴러가도록 애니메이션 (훅 순서 유지를 위해 조기 반환 전에 호출)
-  const aValue = useAnimatedNumber(stat?.value ?? 0)
-  const aLo = useAnimatedNumber(stat?.lo ?? 0)
-  const aHi = useAnimatedNumber(stat?.hi ?? 0)
-
-  if (!stat) return null
-
+export default function SccStatCard({ rows, filter, fx, unitLabel, usdLabel, perUsd }: Props) {
+  if (rows.length === 0) return null
+  const usd = filter.currency === 'USD'
+  const conv = (v: number) => (usd ? (v * perUsd) / fx.rate : v)
+  const perModel = MODELS
+    .map((m) => ({ m, rs: rows.filter((r) => r.model === m) }))
+    .filter(({ rs }) => rs.length > 0)
+    .map(({ m, rs }) => ({ m, value: conv(rs.reduce((s, r) => s + r.mean, 0) / rs.length) }))
   const region = filter.region === 'KOR' ? '한국' : '전 세계'
-  const usdMode = filter.currency === 'USD'
-  const toUsd = (v: number) => (v * 10000) / fx.rate
-  const usdText = (v: number) =>
-    toUsd(v).toLocaleString('en-US', { maximumFractionDigits: Math.abs(toUsd(v)) >= 100 ? 0 : 1 })
-  // 주 숫자·범위는 선택 통화, 보조 줄은 반대 통화
-  const mainText = usdMode ? `$${usdText(aValue)}` : fmtFull(aValue)
-  const mainUnit = usdMode ? 'USD/tCO₂' : unitLabel
-  const subText = usdMode ? `= ${fmtFull(aValue)} ${unitLabel}` : `≈ $${usdText(aValue)} USD`
-  const rangeText = (v: number) => (usdMode ? `$${usdText(v)}` : fmtFull(v))
-  const pos = aHi > aLo ? Math.min(1, Math.max(0, (aValue - aLo) / (aHi - aLo))) : 0.5
+  const drText = filter.dr === 'ALL' ? '할인율 2·2.5·3%' : `할인율 ${filter.dr}%`
+  const ecsText = filter.ecs === 'ALL' ? 'ECS 2.6·3.3·4.1℃' : `ECS ${filter.ecs}℃`
+  const n = rows.length / perModel.length
 
   return (
-    <div style={{
-      border: '1px solid var(--border)', borderRadius: 12, padding: '18px 20px',
-      margin: '4px 0 20px', maxWidth: 520, background: 'var(--bg)',
-    }}>
-      <div style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>탄소의 사회적 비용 (SCC) — {region}</div>
-      <div style={{ fontSize: 32, fontWeight: 800, lineHeight: 1.2, margin: '2px 0' }}>
-        {mainText}
-        <span style={{ fontSize: 15, fontWeight: 500, color: 'var(--ink-secondary)', marginLeft: 6 }}>{mainUnit}</span>
+    <div style={{ border: '1px solid var(--border)', borderRadius: 12, padding: '16px 20px', margin: '4px 0 20px', background: 'var(--bg)' }}>
+      <div style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>탄소의 사회적 비용 (SCC) — {region} · 모형별 대표값</div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px 36px', margin: '10px 0 8px' }}>
+        {perModel.map(({ m, value }) => (
+          <div key={m}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600, color: 'var(--ink-secondary)' }}>
+              <span className="swatch" style={{ background: MODEL_COLOR[m] }} />{m}
+            </div>
+            <div style={{ fontSize: 30, fontWeight: 800, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' }}>
+              {usd ? `$${value.toLocaleString('en-US', { maximumFractionDigits: Math.abs(value) >= 100 ? 0 : 1 })}` : fmtFull(value)}
+              <span style={{ fontSize: 12.5, fontWeight: 500, color: 'var(--ink-secondary)', marginLeft: 4 }}>{usd ? usdLabel : unitLabel}</span>
+            </div>
+          </div>
+        ))}
       </div>
-      <div style={{ fontSize: 14, color: 'var(--ink-secondary)' }}>{subText}</div>
-
-      <div style={{ marginTop: 14 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--ink-secondary)', marginBottom: 4 }}>
-          <span>5%: {rangeText(aLo)}</span>
-          <span>95%: {rangeText(aHi)}</span>
-        </div>
-        <div style={{ position: 'relative', height: 8, borderRadius: 4, background: 'linear-gradient(90deg, #dbe7ff, var(--accent))' }}>
-          <div style={{
-            position: 'absolute', left: `calc(${(pos * 100).toFixed(1)}% - 3px)`, top: -3,
-            width: 6, height: 14, borderRadius: 3, background: 'var(--ink)',
-          }} />
-        </div>
+      <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
+        {n > 1 ? `${ecsText} · ${drText} — 조건 ${n}개 평균값(mean)의 평균` : `${ecsText} · ${drText}의 평균값(mean)`}
       </div>
-
-      <div style={{ marginTop: 10, fontSize: 12, color: 'var(--ink-muted)' }}>{stat.caption}</div>
       <div style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>
         적용 환율 {fx.rate.toLocaleString('ko-KR')}원/USD{fx.isFallback ? ' (기준 고정값)' : fx.asOf ? ` (${fx.asOf})` : ''}
       </div>

@@ -2,108 +2,92 @@
 import { useState } from 'react'
 import TopNav from '@/components/TopNav'
 import FilterBar from '@/components/FilterBar'
-import SccStatCard from '@/components/SccStatCard'
-import BoxPlotChart from '@/components/BoxPlotChart'
-import FanChart from '@/components/FanChart'
-import ChoroplethMap from '@/components/ChoroplethMap'
-import MapLegend from '@/components/MapLegend'
-import Histogram from '@/components/Histogram'
-import RegionTable from '@/components/RegionTable'
-import { niceThresholds } from '@/lib/stats'
+import BandChart, { type Series } from '@/components/BandChart'
+import DamageHeatmap from '@/components/DamageHeatmap'
+import YearRange from '@/components/YearRange'
 import DownloadMenu from '@/components/DownloadMenu'
 import { excelFileName } from '@/lib/download'
 import { UNIT_CONFIG } from '@/data/config'
-import { DEFAULT_FILTER, comboCount, matchRows } from '@/lib/filter'
-import { YearConditionHeatmap } from '@/components/analysis-charts'
-import { DATA } from '@/lib/dataset'
+import { DEFAULT_FILTER, matchRows, conditionText } from '@/lib/filter'
+import { useDataset, availableModels } from '@/lib/dataset'
+import { MODEL_COLOR } from '@/lib/colors'
+import { MODELS, type DamageRow } from '@/lib/types'
 
-export default function Page() {
-  const data = DATA
+// 같은 모형 안의 조건은 선 모양으로 나눈다 (실선·긴 점선·짧은 점선 순환).
+// 정렬이 민감도→할인율 순이라 둘 다 "전체"면 할인율마다 같은 모양이 된다
+const DASHES = ['', '7 4', '2 3']
+
+/** 기후변화 피해비용 (시작 페이지) — 시간 추이 + 히트맵 */
+export default function DamagePage() {
+  const data = useDataset()
   const [filter, setFilter] = useState(DEFAULT_FILTER)
-  const [startYear, setStartYear] = useState(2025)
-  const fx = data.fx   // 환율은 빌드 시점에 받아 데이터에 구워둔다 (정적 사이트라 실시간 조회 불가)
+  const [range, setRange] = useState<[number, number]>([2025, 2100])
+  const [heatRange, setHeatRange] = useState<[number, number]>([2025, 2100])
+  const models = availableModels(data.korDamage, data.globalDamage)
 
-  const sccRows = matchRows(filter.region === 'KOR' ? data.korScc : data.globalScc, filter)
-  const damageRows = matchRows(filter.region === 'KOR' ? data.korDamage : data.globalDamage, filter)
-
-  // 달러 선택 시 표시 값만 환산 (만 원 × 10,000 ÷ 환율) — 엑셀 다운로드는 원자료(만 원) 유지
+  const rows = matchRows(filter.region === 'KOR' ? data.korDamage : data.globalDamage, filter)
   const usd = filter.currency === 'USD'
-  const cv = usd ? 10000 / fx.rate : 1
-  const sccDisplay = usd
-    ? sccRows.map((r) => ({ ...r, mean: r.mean * cv, p05: r.p05 * cv, p25: r.p25 * cv, p50: r.p50 * cv, p75: r.p75 * cv, p95: r.p95 * cv }))
-    : sccRows
-  const damageDisplay = usd
-    ? damageRows.map((r) => ({ ...r, mean: r.mean * cv, p05: r.p05 * cv, p25: r.p25 * cv, p50: r.p50 * cv, p75: r.p75 * cv, p95: r.p95 * cv }))
-    : damageRows
-  const regionalDisplay = usd
-    ? data.regional.map((r) => ({ ...r, value: r.value === null ? null : r.value * cv }))
-    : data.regional
-  const sccUnit = usd ? UNIT_CONFIG.scc.usdLabel : UNIT_CONFIG.scc.label
-  const damageUnit = usd ? UNIT_CONFIG.damage.usdLabel : UNIT_CONFIG.damage.label
+  const cv = usd ? UNIT_CONFIG.damage.perUsd / data.fx.rate : 1
+  const display = usd ? rows.map((r) => ({ ...r, mean: r.mean * cv, p05: r.p05 * cv, p95: r.p95 * cv })) : rows
+  const unit = usd ? UNIT_CONFIG.damage.usdLabel : UNIT_CONFIG.damage.label
+  const regionLabel = filter.region === 'KOR' ? '한국' : '전 세계'
 
-  const regionalValues = regionalDisplay.filter((r) => r.value !== null).map((r) => r.value as number)
-  const regionalThresholds = niceThresholds(regionalValues, 7)
+  const byCombo = new Map<string, DamageRow[]>()
+  display.forEach((r) => { const k = `${r.model}|${r.ecs}|${r.dr}`; byCombo.set(k, [...(byCombo.get(k) ?? []), r]) })
+  const series: Series[] = [...byCombo.entries()]
+    .map(([key, points]) => ({ key, r: points[0], points }))
+    .sort((a, b) => MODELS.indexOf(a.r.model) - MODELS.indexOf(b.r.model) || a.r.ecs - b.r.ecs || a.r.dr - b.r.dr)
+    .map(({ key, r, points }, i, all) => ({
+      key, points,
+      label: `${r.model} · ${r.ecs}℃ · ${r.dr}%`,
+      color: MODEL_COLOR[r.model],
+      dash: DASHES[all.slice(0, i).filter((c) => c.r.model === r.model).length % DASHES.length],
+    }))
+
+  const inRange = (rs: DamageRow[], [a, b]: [number, number]) => rs.filter((r) => r.year >= a && r.year <= b)
+  const fx = data.fx
 
   return (
     <main>
       <TopNav active="/" />
+      <header className="page-head">
+        <h1>기후변화 피해비용</h1>
+        <p>통합평가모형을 통해 산정한 5년 단위 기후변화 피해비용</p>
+      </header>
+      <FilterBar value={filter} onChange={setFilter} models={models} />
 
-      <FilterBar value={filter} onChange={setFilter} />
-
-      <section className="section" id="scc">
+      <section className="section chart-wrap" id="damage">
         <div className="section-head">
           <div>
-            <h2>SCC — 탄소의 사회적 비용</h2>
-            <p className="section-note">선택 조건 {comboCount(filter)}개 조합</p>
+            <h2>기후변화 피해비용 ({regionLabel})</h2>
+            <p className="section-note">
+              {conditionText(filter)} · 단위 {unit}
+              {usd && ` · 적용 환율 ${fx.rate.toLocaleString('ko-KR')}원/USD${fx.isFallback ? ' (기준 고정값)' : fx.asOf ? ` (${fx.asOf})` : ''}`}
+            </p>
           </div>
-          <DownloadMenu svgId="scc-chart" imageName="SCC" excelRows={sccRows} excelName={excelFileName('SCC', filter)} />
+          <DownloadMenu svgId="damage-chart" imageName="기후변화_피해비용" excelRows={inRange(rows, range)} excelName={excelFileName('Damage', filter)} />
         </div>
-        <SccStatCard rows={sccRows} filter={filter} fx={fx} unitLabel={UNIT_CONFIG.scc.label} />
-        <BoxPlotChart rows={sccDisplay} unitLabel={sccUnit} />
-      </section>
-
-      <section className="section" id="damage">
-        <div className="section-head">
-          <div>
-            <h2>기후변화 피해비용</h2>
-            <p className="section-note">선택 조건 {comboCount(filter)}개 조합 · 연도 {startYear}~2100</p>
-          </div>
-          <DownloadMenu svgId="damage-chart" imageName="피해비용" excelRows={damageRows} excelName={excelFileName('Damage', filter)} />
-        </div>
-        <FanChart rows={damageDisplay} comboCount={comboCount(filter)} startYear={startYear} onStartYearChange={setStartYear} unitLabel={damageUnit} />
-      </section>
-
-      <section className="section" id="regional">
-        <div className="section-head">
-          <div>
-            <h2>지역별 피해비용</h2>
-            <p className="section-note">FUND 모형 기준, 모형 내장 조건 사용 · 시군구 {data.regional.length}곳 (상단 필터와 무관)</p>
-          </div>
-          <DownloadMenu svgId="regional-map" imageName="지역별_피해비용" excelRows={data.regional} excelName={excelFileName('Regional', filter)} />
-        </div>
-        <div className="section-body">
-          <ChoroplethMap regional={regionalDisplay} unitLabel={damageUnit} />
-          <div className="side-panel">
-            <MapLegend thresholds={regionalThresholds} />
-            <Histogram values={regionalValues} thresholds={regionalThresholds} />
-            <RegionTable regional={regionalDisplay} />
-          </div>
+        <BandChart
+          series={series} range={range} unitLabel={unit} svgId="damage-chart"
+          ariaLabel="연도별 기후변화 피해비용" valueTitle={`기후변화 피해비용 (${unit})`}
+        />
+        <div style={{ maxWidth: 'calc(100% - 304px)' }} className="range-under-chart">
+          <YearRange value={range} onChange={setRange} />
         </div>
       </section>
 
-      <section className="section" id="heatmap">
+      <section className="section chart-wrap" id="heatmap">
         <div className="section-head">
           <div>
-            <h2>연도×조건 히트맵</h2>
-            <p className="section-note">조건·연도별 평균 ({damageUnit}) · 색이 진할수록 큰 값 · 칸에 마우스를 올리면 값 표시</p>
+            <h2>기후변화 피해비용 히트맵 ({regionLabel})</h2>
+            <p className="section-note">{conditionText(filter)} · 조건·연도별 평균값 ({unit}) · 색이 진할수록 큰 값</p>
           </div>
-          <DownloadMenu svgId="heatmap-chart" imageName="연도x조건_히트맵" excelRows={damageRows} excelName={excelFileName('Heatmap', filter)} />
+          <DownloadMenu svgId="heatmap-chart" imageName="기후변화_피해비용_히트맵" excelRows={inRange(rows, heatRange)} excelName={excelFileName('Heatmap', filter)} />
         </div>
-        {damageDisplay.length === 0 ? (
-          <div className="empty-state">해당 조건의 데이터가 없습니다</div>
-        ) : (
-          <YearConditionHeatmap rows={damageDisplay} unitLabel={damageUnit} svgId="heatmap-chart" />
-        )}
+        <div style={{ maxWidth: 520, marginBottom: 14 }}>
+          <YearRange value={heatRange} onChange={setHeatRange} />
+        </div>
+        <DamageHeatmap rows={inRange(display, heatRange)} unitLabel={unit} svgId="heatmap-chart" />
       </section>
     </main>
   )

@@ -21,7 +21,7 @@ export default function ModelArticle({ html }: { html: string }) {
   return (
     <div>
       <div className="model-filter" role="group" aria-label="모형 선택">
-        {(['ALL', ...MODELS] as const).map((m) => (
+        {(['ALL', ...MODELS.filter((m) => html.includes(`data-model="${m}"`))] as const).map((m) => (
           <button
             key={m}
             type="button"

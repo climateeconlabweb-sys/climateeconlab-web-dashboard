@@ -1,16 +1,10 @@
 'use client'
 import { useMemo, useState } from 'react'
 import { scaleBand, scaleLinear } from 'd3-scale'
-import { MODELS, type SccRow, type Model } from '@/lib/types'
+import { MODELS, type SccRow } from '@/lib/types'
 import { fmtCompact, fmtFull } from '@/lib/format'
+import { MODEL_COLOR } from '@/lib/colors'
 import ChartTooltip, { type TooltipState } from './ChartTooltip'
-
-const MODEL_COLOR: Record<Model, string> = {
-  FUND: 'var(--model-fund)',
-  PAGE: 'var(--model-page)',
-  RICE: 'var(--model-rice)',
-  WITCH: 'var(--model-witch)',
-}
 
 const W = 920
 const H = 440
@@ -46,9 +40,9 @@ export default function BoxPlotChart({ rows, unitLabel, svgId = 'scc-chart' }: P
   const keys = sorted.map(rowKey)
 
   const x = scaleBand<string>().domain(keys).range([0, innerW]).paddingInner(0.35).paddingOuter(0.2)
-  // 축은 분포(p05~p95)만 따른다 — 평균은 마커로 그리지 않고 툴팁에서 확인한다
+  // 가운데선(평균)이 수염 밖에 놓이는 조건도 있어 축 범위에 평균까지 넣는다
   const y = scaleLinear()
-    .domain([Math.min(...sorted.map((r) => r.p05)), Math.max(...sorted.map((r) => r.p95))])
+    .domain([Math.min(0, ...sorted.map((r) => Math.min(r.p05, r.mean))), Math.max(...sorted.map((r) => Math.max(r.p95, r.mean)))])
     .nice().range([innerH, 0])
   const ticks = y.ticks(6)
 
@@ -64,7 +58,7 @@ export default function BoxPlotChart({ rows, unitLabel, svgId = 'scc-chart' }: P
   return (
     <div className="section-body">
       <div>
-        <svg id={svgId} viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 'auto', display: 'block' }} role="img" aria-label="SCC 박스플롯">
+        <svg id={svgId} className="chart-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="SCC 박스플롯">
           <rect width={W} height={H} fill="var(--bg)" />
           <g transform={`translate(${MARGIN.left},${MARGIN.top})`}>
             {/* 그리드 + Y축 */}
@@ -77,7 +71,7 @@ export default function BoxPlotChart({ rows, unitLabel, svgId = 'scc-chart' }: P
               </g>
             ))}
             {/* 0 기준선 */}
-            {y.domain()[0] < 0 && <line x1={0} x2={innerW} y1={y(0)} y2={y(0)} stroke="var(--ink-muted)" strokeWidth={1} />}
+            <line x1={0} x2={innerW} y1={y(0)} y2={y(0)} stroke="var(--ink-muted)" strokeWidth={1} />
             {/* Y축 단위 — 눈금 숫자와 겹치지 않도록 여백 위에 배치 */}
             <text x={-MARGIN.left + 6} y={-14} fontSize={11} fill="var(--ink-secondary)">{unitLabel}</text>
 
@@ -96,14 +90,12 @@ export default function BoxPlotChart({ rows, unitLabel, svgId = 'scc-chart' }: P
                   onMouseMove={(e) =>
                     setTooltip({
                       x: e.clientX, y: e.clientY,
-                      title: `${r.model} · 기후민감도 ${r.ecs}℃ · 할인율 ${r.dr}%`,
+                      title: `${r.model} · ECS ${r.ecs}℃ · 할인율 ${r.dr}%`,
+                      note: `SCC — 탄소의 사회적 비용 (${unitLabel})`,
+                      // 25~75 백분위(상자)는 모양만 보이고 숫자는 공개하지 않는다 (연구소 요청)
                       rows: [
-                        ['평균', fmtFull(r.mean)],
-                        ['p95', fmtFull(r.p95)],
-                        ['p75', fmtFull(r.p75)],
-                        ['중앙값(p50)', fmtFull(r.p50)],
-                        ['p25', fmtFull(r.p25)],
-                        ['p05', fmtFull(r.p05)],
+                        ['평균값', fmtFull(r.mean)],
+                        ['백분위 5~95%', `${fmtFull(r.p05)} ~ ${fmtFull(r.p95)}`],
                       ],
                     })
                   }
@@ -119,8 +111,8 @@ export default function BoxPlotChart({ rows, unitLabel, svgId = 'scc-chart' }: P
                     x={x(key)} y={y(r.p75)} width={bw} height={Math.max(1, y(r.p25) - y(r.p75))}
                     fill={color} fillOpacity={0.28} stroke={color} strokeWidth={1.4} rx={2}
                   />
-                  {/* 중앙선 p50 */}
-                  <line x1={x(key)} x2={x(key)! + bw} y1={y(r.p50)} y2={y(r.p50)} stroke={color} strokeWidth={2} />
+                  {/* 가운데선 = 평균 (연구소 요청 2026-12-08) */}
+                  <line x1={x(key)} x2={x(key)! + bw} y1={y(r.mean)} y2={y(r.mean)} stroke={color} strokeWidth={2.4} />
                 </g>
               )
             })}
@@ -151,14 +143,14 @@ export default function BoxPlotChart({ rows, unitLabel, svgId = 'scc-chart' }: P
             <svg width={22} height={16}>
               <rect x={4} y={3} width={14} height={10} rx={2} fill="var(--accent)" fillOpacity={0.28} stroke="var(--accent)" strokeWidth={1.4} />
             </svg>
-            <span>상자 = 25~75 백분위수</span>
+            <span>상자 = 백분위 25~75%</span>
           </div>
           <div className="legend-row">
             <svg width={22} height={16}>
               <rect x={4} y={3} width={14} height={10} rx={2} fill="none" stroke="var(--border)" strokeWidth={1.2} />
               <line x1={4} x2={18} y1={8} y2={8} stroke="var(--accent)" strokeWidth={2} />
             </svg>
-            <span>가운데선 = 중앙값(p50)</span>
+            <span>가운데선 = 평균값</span>
           </div>
           <div className="legend-row">
             <svg width={22} height={16}>
@@ -166,7 +158,7 @@ export default function BoxPlotChart({ rows, unitLabel, svgId = 'scc-chart' }: P
               <line x1={7} x2={15} y1={2} y2={2} stroke="var(--accent)" strokeWidth={1.4} />
               <line x1={7} x2={15} y1={14} y2={14} stroke="var(--accent)" strokeWidth={1.4} />
             </svg>
-            <span>수염 = 5~95 백분위수</span>
+            <span>막대 = 백분위 5~95%</span>
           </div>
         </div>
       </div>
