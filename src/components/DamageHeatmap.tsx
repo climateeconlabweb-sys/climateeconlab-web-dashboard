@@ -21,9 +21,12 @@ export default function DamageHeatmap({ rows, unitLabel, svgId }: { rows: Damage
   const thresholds = quantileThresholds(rows.map((r) => r.mean), 7)
   // 조건이 적을수록 칸을 키워 한 줄짜리도 잘 보이게
   const RH = combos.length <= 3 ? 34 : combos.length <= 9 ? 22 : 15
-  const ML = 134, MT = 22, MR = 8, LEGEND_H = 34
+  // 오른쪽 여백에 세로 범례 (다른 차트들과 같은 자리, 그림 다운로드에도 포함되도록 SVG 안에 그린다)
+  const ML = 134, MT = 22, MR = 132
   const CW = (W - ML - MR) / years.length
-  const H = MT + combos.length * RH + 10 + LEGEND_H
+  const bins = thresholds.length + 1
+  const LEGEND_ROW = 17
+  const H = MT + Math.max(combos.length * RH, 18 + bins * LEGEND_ROW) + 8
   const cell = new Map(rows.map((r) => [`${comboLabel(r)}|${r.year}`, r.mean]))
   const labelEvery = years.length > 10 ? 2 : 1
   const groups = MODELS.map((m) => {
@@ -36,8 +39,10 @@ export default function DamageHeatmap({ rows, unitLabel, svgId }: { rows: Damage
     if (last && last.key === `${c.model}|${c.ecs}`) last.end = i
     else ecsGroups.push({ key: `${c.model}|${c.ecs}`, ecs: c.ecs, start: i, end: i })
   })
-  const legendY = MT + combos.length * RH + 14
-  const LW = 64
+  const binLabel = (i: number) =>
+    i === 0 ? `${fmtCompact(thresholds[0])} 미만`
+      : i === bins - 1 ? `${fmtCompact(thresholds[i - 1])} 이상`
+        : `${fmtCompact(thresholds[i - 1])} ~ ${fmtCompact(thresholds[i])}`
 
   return (
     <div style={{ overflowX: 'auto' }}>
@@ -85,15 +90,15 @@ export default function DamageHeatmap({ rows, unitLabel, svgId }: { rows: Damage
             })}
           </g>
         ))}
-        {/* 색 구간 범례 */}
-        <g transform={`translate(${ML},${legendY})`}>
-          {Array.from({ length: thresholds.length + 1 }, (_, i) => (
-            <g key={i} transform={`translate(${i * LW},0)`}>
-              <rect width={LW - 2} height={10} rx={2} fill={`var(--map-${i + 1})`} />
-              {i > 0 && <text x={-1} y={23} textAnchor="middle" fontSize={9.5} fill="var(--ink-muted)">{fmtCompact(thresholds[i - 1])}</text>}
+        {/* 색 구간 범례 — 오른쪽 세로 */}
+        <g transform={`translate(${W - MR + 20},${MT})`} fontSize={10.5}>
+          <text y={4} fill="var(--ink-secondary)" fontWeight={600}>평균값 ({unitLabel})</text>
+          {Array.from({ length: bins }, (_, i) => (
+            <g key={i} transform={`translate(0,${14 + i * LEGEND_ROW})`}>
+              <rect width={12} height={12} rx={2} fill={`var(--map-${i + 1})`} />
+              <text x={18} y={6} dy="0.32em" fill="var(--ink-secondary)">{binLabel(i)}</text>
             </g>
           ))}
-          <text x={(thresholds.length + 1) * LW + 6} y={9} fontSize={10} fill="var(--ink-secondary)">{unitLabel}</text>
         </g>
       </svg>
       <ChartTooltip tooltip={tooltip} />
