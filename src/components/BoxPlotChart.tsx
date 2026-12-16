@@ -58,7 +58,7 @@ export default function BoxPlotChart({ rows, unitLabel, svgId = 'scc-chart' }: P
   return (
     <div className="section-body">
       <div>
-        <svg id={svgId} className="chart-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="SCC 박스플롯">
+        <svg id={svgId} className="chart-svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMinYMid meet" role="img" aria-label="SCC 박스플롯">
           <rect width={W} height={H} fill="var(--bg)" />
           <g transform={`translate(${MARGIN.left},${MARGIN.top})`}>
             {/* 그리드 + Y축 */}

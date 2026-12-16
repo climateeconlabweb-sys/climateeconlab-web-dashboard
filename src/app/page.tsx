@@ -70,10 +70,8 @@ export default function DamagePage() {
         <BandChart
           series={series} range={range} unitLabel={unit} svgId="damage-chart"
           ariaLabel="연도별 기후변화 피해비용" valueTitle={`기후변화 피해비용 (${unit})`}
+          footer={<YearRange value={range} onChange={setRange} />}
         />
-        <div style={{ maxWidth: 'calc(100% - 264px)' }} className="range-under-chart">
-          <YearRange value={range} onChange={setRange} />
-        </div>
       </section>
 
       <section className="section" id="heatmap">
@@ -84,10 +82,10 @@ export default function DamagePage() {
           </div>
           <DownloadMenu svgId="heatmap-chart" imageName="기후변화_피해비용_히트맵" excelRows={inRange(rows, heatRange)} excelName={excelFileName('Heatmap', filter)} />
         </div>
-        <div style={{ maxWidth: 520, marginBottom: 14 }}>
-          <YearRange value={heatRange} onChange={setHeatRange} />
-        </div>
-        <DamageHeatmap rows={inRange(display, heatRange)} unitLabel={unit} svgId="heatmap-chart" />
+        <DamageHeatmap
+          rows={inRange(display, heatRange)} unitLabel={unit} svgId="heatmap-chart"
+          header={<div style={{ marginBottom: 14 }}><YearRange value={heatRange} onChange={setHeatRange} /></div>}
+        />
       </section>
     </main>
   )

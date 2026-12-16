@@ -21,6 +21,8 @@ interface Props {
   width?: number
   /** 툴팁에서 값 이름 (계열이 하나일 때) */
   meanLabel?: string
+  /** 그래프 바로 아래(범례 열 제외)에 붙일 요소 — 연도 슬라이더 */
+  footer?: React.ReactNode
   /** 오른쪽 범례 표시 여부 — 좁은 곳(지역 상세)에서는 끈다 */
   legend?: boolean
 }
@@ -32,7 +34,7 @@ type Pt = BandPoint & { mean: number }
  * 연도별 평균(실선)과 5~95 백분위(음영)를 겹쳐 그리는 공용 차트.
  * 피해비용(조건별)·시나리오(지역별)·지역 상세가 함께 쓴다. 모든 계열이 한 세로축을 공유한다.
  */
-export default function BandChart({ series, range, unitLabel, svgId, ariaLabel, valueTitle, height = 420, width: W = 920, meanLabel = '평균값', legend = true }: Props) {
+export default function BandChart({ series, range, unitLabel, svgId, ariaLabel, valueTitle, height = 420, width: W = 920, meanLabel = '평균값', legend = true, footer }: Props) {
   const [tooltip, setTooltip] = useState<TooltipState | null>(null)
   const [hoverYear, setHoverYear] = useState<number | null>(null)
 
@@ -83,7 +85,7 @@ export default function BandChart({ series, range, unitLabel, svgId, ariaLabel, 
   return (
     <div className={legend ? 'section-body' : undefined}>
       <div>
-        <svg id={svgId} className="chart-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={ariaLabel}>
+        <svg id={svgId} className="chart-svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMinYMid meet" role="img" aria-label={ariaLabel}>
           <rect width={W} height={H} fill="var(--bg)" />
           <g transform={`translate(${MARGIN.left},${MARGIN.top})`}>
             {y.ticks(6).map((t) => (
@@ -116,6 +118,7 @@ export default function BandChart({ series, range, unitLabel, svgId, ariaLabel, 
             <line x1={0} x2={innerW} y1={innerH} y2={innerH} stroke="var(--border)" />
           </g>
         </svg>
+        {footer}
       </div>
 
       {legend && (

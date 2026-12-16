@@ -12,21 +12,25 @@ const comboOrder = (r: DamageRow, s: DamageRow) =>
   MODELS.indexOf(r.model) - MODELS.indexOf(s.model) || r.ecs - s.ecs || r.dr - s.dr
 
 /** 기후변화 피해비용 히트맵 — 행 = 선택한 조건(모형·민감도·할인율), 열 = 연도, 색 = 평균값 구간 */
-export default function DamageHeatmap({ rows, unitLabel, svgId }: { rows: DamageRow[]; unitLabel: string; svgId: string }) {
+export default function DamageHeatmap({ rows, unitLabel, svgId, header }: {
+  rows: DamageRow[]
+  unitLabel: string
+  svgId: string
+  /** 히트맵 위(범례 열 제외)에 붙일 요소 — 연도 슬라이더 */
+  header?: React.ReactNode
+}) {
   const [tooltip, setTooltip] = useState<TooltipState | null>(null)
-  if (rows.length === 0) return <div className="empty-state">해당 조건의 데이터가 없습니다</div>
+  if (rows.length === 0) return <>{header}<div className="empty-state">해당 조건의 데이터가 없습니다</div></>
 
   const years = [...new Set(rows.map((r) => r.year))].sort((a, b) => a - b)
   const combos = [...new Map(rows.map((r) => [comboLabel(r), r])).values()].sort(comboOrder)
   const thresholds = quantileThresholds(rows.map((r) => r.mean), 7)
   // 조건이 적을수록 칸을 키워 한 줄짜리도 잘 보이게
   const RH = combos.length <= 3 ? 34 : combos.length <= 9 ? 22 : 15
-  // 오른쪽 여백에 세로 범례 (다른 차트들과 같은 자리, 그림 다운로드에도 포함되도록 SVG 안에 그린다)
-  const ML = 134, MT = 22, MR = 132
+  const ML = 134, MT = 22, MR = 8
   const CW = (W - ML - MR) / years.length
   const bins = thresholds.length + 1
-  const LEGEND_ROW = 17
-  const H = MT + Math.max(combos.length * RH, 18 + bins * LEGEND_ROW) + 8
+  const H = MT + combos.length * RH + 8
   const cell = new Map(rows.map((r) => [`${comboLabel(r)}|${r.year}`, r.mean]))
   const labelEvery = years.length > 10 ? 2 : 1
   const groups = MODELS.map((m) => {
@@ -45,7 +49,9 @@ export default function DamageHeatmap({ rows, unitLabel, svgId }: { rows: Damage
         : `${fmtCompact(thresholds[i - 1])} ~ ${fmtCompact(thresholds[i])}`
 
   return (
-    <div style={{ overflowX: 'auto' }}>
+    <div className="section-body">
+      <div style={{ overflowX: 'auto' }}>
+      {header}
       <svg id={svgId} className="chart-svg" viewBox={`0 0 ${W} ${H}`} style={{ minWidth: 680, maxHeight: 'none' }} role="img" aria-label="기후변화 피해비용 히트맵" onMouseLeave={() => setTooltip(null)}>
         <rect width={W} height={H} fill="var(--bg)" />
         <g fontSize={9} fill="var(--ink-muted)">
@@ -90,17 +96,21 @@ export default function DamageHeatmap({ rows, unitLabel, svgId }: { rows: Damage
             })}
           </g>
         ))}
-        {/* 색 구간 범례 — 오른쪽 세로 */}
-        <g transform={`translate(${W - MR + 20},${MT})`} fontSize={10.5}>
-          <text y={4} fill="var(--ink-secondary)" fontWeight={600}>평균값 ({unitLabel})</text>
-          {Array.from({ length: bins }, (_, i) => (
-            <g key={i} transform={`translate(0,${14 + i * LEGEND_ROW})`}>
-              <rect width={12} height={12} rx={2} fill={`var(--map-${i + 1})`} />
-              <text x={18} y={6} dy="0.32em" fill="var(--ink-secondary)">{binLabel(i)}</text>
-            </g>
-          ))}
-        </g>
       </svg>
+      </div>
+
+      {/* 색 구간 범례 — 다른 차트와 같은 오른쪽 열 */}
+      <div className="side-panel">
+        <div className="legend">
+          <div style={{ fontWeight: 600, color: 'var(--ink)' }}>평균값 ({unitLabel})</div>
+          {Array.from({ length: bins }, (_, i) => (
+            <div className="legend-row" key={i}>
+              <span className="swatch" style={{ background: `var(--map-${i + 1})` }} />
+              <span>{binLabel(i)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
       <ChartTooltip tooltip={tooltip} />
     </div>
   )
