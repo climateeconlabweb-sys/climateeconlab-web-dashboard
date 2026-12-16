@@ -53,7 +53,8 @@ export default function BoxPlotChart({ rows, unitLabel, svgId = 'scc-chart' }: P
   })
 
   const presentModels = groupLabels.map((g) => g.model)
-  const bw = x.bandwidth()
+  // 조건이 한두 개면 상자가 그래프 폭만큼 넓어지므로 상한을 둔다
+  const bw = Math.min(x.bandwidth(), 64)
 
   return (
     <div className="section-body">
@@ -78,7 +79,8 @@ export default function BoxPlotChart({ rows, unitLabel, svgId = 'scc-chart' }: P
             {/* 박스 (S-1, S-3) */}
             {sorted.map((r) => {
               const key = rowKey(r)
-              const cx = x(key)! + bw / 2
+              const cx = x(key)! + x.bandwidth() / 2
+              const bx = cx - bw / 2
               const color = MODEL_COLOR[r.model]
               const dim = hovered !== null && hovered !== key
               return (
@@ -101,18 +103,18 @@ export default function BoxPlotChart({ rows, unitLabel, svgId = 'scc-chart' }: P
                   }
                 >
                   {/* 호버 판정 영역 */}
-                  <rect x={x(key)! - 2} y={0} width={bw + 4} height={innerH} fill="transparent" />
+                  <rect x={bx - 2} y={0} width={bw + 4} height={innerH} fill="transparent" />
                   {/* 수염 p05~p95 */}
                   <line x1={cx} x2={cx} y1={y(r.p05)} y2={y(r.p95)} stroke={color} strokeWidth={1.4} />
                   <line x1={cx - bw / 4} x2={cx + bw / 4} y1={y(r.p05)} y2={y(r.p05)} stroke={color} strokeWidth={1.4} />
                   <line x1={cx - bw / 4} x2={cx + bw / 4} y1={y(r.p95)} y2={y(r.p95)} stroke={color} strokeWidth={1.4} />
                   {/* 상자 p25~p75 */}
                   <rect
-                    x={x(key)} y={y(r.p75)} width={bw} height={Math.max(1, y(r.p25) - y(r.p75))}
+                    x={bx} y={y(r.p75)} width={bw} height={Math.max(1, y(r.p25) - y(r.p75))}
                     fill={color} fillOpacity={0.28} stroke={color} strokeWidth={1.4} rx={2}
                   />
                   {/* 가운데선 = 평균 (연구소 요청 2026-12-08) */}
-                  <line x1={x(key)} x2={x(key)! + bw} y1={y(r.mean)} y2={y(r.mean)} stroke={color} strokeWidth={2.4} />
+                  <line x1={bx} x2={bx + bw} y1={y(r.mean)} y2={y(r.mean)} stroke={color} strokeWidth={2.4} />
                 </g>
               )
             })}

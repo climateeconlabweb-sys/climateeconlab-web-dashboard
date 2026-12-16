@@ -70,7 +70,7 @@ export default function RegionalPage() {
             excelName={`시도별_${s.title}_${year}.xlsx`}
           />
         </div>
-        <div className="section-body" style={{ gridTemplateColumns: 'minmax(0, 1fr) 360px' }}>
+        <div className="section-body wide-side">
           <SidoMap
             values={values} domain={domain} selected={selected} onSelect={setSelected}
             tooltipTitle={(r) => `${year}년 ${r}`} valueLabel={valueLabel} svgId="regional-map"

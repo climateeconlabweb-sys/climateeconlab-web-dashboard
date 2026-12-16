@@ -29,6 +29,7 @@ interface Props {
 
 const MARGIN = { top: 34, right: 18, bottom: 36, left: 64 }
 type Pt = BandPoint & { mean: number }
+const MAX_BAND_ROWS = 9
 
 /**
  * 연도별 평균(실선)과 5~95 백분위(음영)를 겹쳐 그리는 공용 차트.
@@ -73,11 +74,14 @@ export default function BandChart({ series, range, unitLabel, svgId, ariaLabel, 
       rows.push([meanLabel, fmtFull(p.mean)])
       if (p.p05 !== undefined) rows.push(['백분위 5~95%', `${fmtFull(p.p05)} ~ ${fmtFull(p.p95!)}`])
     } else {
-      at.forEach(([s, p]) => rows.push([s.label, p!.p05 !== undefined ? `${fmtFull(p!.mean)} (${fmtFull(p!.p05)} ~ ${fmtFull(p!.p95!)})` : fmtFull(p!.mean)]))
+      // 계열이 많으면(예: 전체 27개) 구간까지 넣으면 툴팁이 화면보다 길어진다 → 평균값만
+      const withBand = hasBand && at.length <= MAX_BAND_ROWS
+      at.forEach(([s, p]) => rows.push([s.label, withBand ? `${fmtFull(p!.mean)} (${fmtFull(p!.p05!)} ~ ${fmtFull(p!.p95!)})` : fmtFull(p!.mean)]))
     }
+    const many = at.length > MAX_BAND_ROWS
     setTooltip({
       x: e.clientX, y: e.clientY, title: `${year}년`,
-      note: [valueTitle, at.length > 1 && hasBand ? '평균값 (백분위 5~95%)' : ''].filter(Boolean).join(' · ') || undefined,
+      note: [valueTitle, at.length > 1 && hasBand ? (many ? '평균값 (구간은 조건을 줄이면 표시)' : '평균값 (백분위 5~95%)') : ''].filter(Boolean).join(' · ') || undefined,
       rows,
     })
   }
